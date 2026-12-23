@@ -30,7 +30,7 @@ export function TtcLogo({ className, title = "TTC" }: IconProps) {
   );
 }
 
-// From tpl-passport's TtcModeIcon.
+
 const PICTOGRAMS: Record<Mode, { viewBox: string; body: string; windows: string }> = {
   subway: {
     viewBox: "0 0 432.022 613.027",
