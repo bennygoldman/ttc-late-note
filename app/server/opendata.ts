@@ -1,7 +1,3 @@
-// Imports the TTC delay logs that the City of Toronto publishes on its
-// Open Data portal. The data is refreshed monthly, so this runs on a schedule
-// and imports whole days it hasn't seen yet, a few at a time.
-//
 // Portal pages:
 //   https://open.toronto.ca/dataset/ttc-subway-delay-data/
 //   https://open.toronto.ca/dataset/ttc-streetcar-delay-data/
@@ -28,18 +24,14 @@ const DATASETS = {
 export type Mode = keyof typeof DATASETS;
 const MODES = Object.keys(DATASETS) as Mode[];
 
-// Where to start when the database is empty.
 export const FIRST_DAY = "2025-01-01";
 
-// How many days to import per mode in one run. This is limited by the free
-// plan's 100,000 row writes a day: a day of delays is about 280 rows across
-// all modes, and each row costs 2 writes (the row and its unique index).
-// 4 days an hour is about 54,000 writes a day, which leaves room for the
-// alerts poller. A full import from scratch takes about a week; a month of
-// new data takes about 8 hours.
+// Limited by the free plan's 100,000 row writes a day: a day of delays is about
+// 280 rows across all modes, and each row costs 2 writes (the row and its unique
+// index). 4 days an hour is about 54,000 writes a day, which leaves room for the
+// alerts poller.
 const MAX_DAYS_PER_MODE = 4;
 
-// A row as the Open Data API returns it.
 type SourceRow = {
   Date: string; // '2026-09-30' or '2026-09-30T00:00:00' (bus)
   Time: string;
@@ -77,14 +69,10 @@ export async function syncOpenData(db: D1Database) {
     if (days.at(-1) === newestPublished) finishedCatchingUp = true;
   }
 
-  // Every upsert counts against the daily write limit, even if nothing
-  // changed, so refresh the cause-code list only when it's empty or a new
-  // monthly release has just been fully imported.
+  // Every upsert counts against the daily write limit, even if nothing changed.
   if (finishedCatchingUp || (await isEmpty(db, "delay_codes"))) await syncCodes(db);
   return { openData: summary };
 }
-
-// --- Fetching from Open Data ---
 
 async function query<T>(params: Record<string, string>): Promise<T[]> {
   const url = `${API}?${new URLSearchParams(params)}`;
@@ -115,8 +103,6 @@ function fetchDay(mode: Mode, day: string) {
     limit: "5000", // a busy day of bus delays is a few hundred rows
   });
 }
-
-// --- Writing to D1 ---
 
 async function insertDelays(db: D1Database, mode: Mode, records: SourceRow[]) {
   if (records.length === 0) return;
@@ -183,8 +169,6 @@ async function setLastSyncedDate(db: D1Database, mode: Mode, day: string) {
     .run();
 }
 
-// --- Small helpers ---
-
 // The source uses the text "None" (or null) for missing values.
 function clean(value: string | null) {
   const text = fixEncoding((value ?? "").trim());
@@ -192,7 +176,6 @@ function clean(value: string | null) {
 }
 
 // Some source text was double-encoded, so an en dash shows up as "â€“".
-// If a string looks like that, decode it properly; otherwise leave it alone.
 function fixEncoding(text: string) {
   const looksDoubleEncoded = /[\u00c2-\u00f4][\u0080-\u00bf]/.test(text) && !/[^\u0000-\u00ff]/.test(text);
   if (!looksDoubleEncoded) return text;
@@ -209,14 +192,12 @@ function toNumber(value: string | null) {
   return Number.isNaN(n) ? 0 : n;
 }
 
-// 'YYYY-MM-DD' plus n days.
 function addDays(day: string, n: number) {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + n);
   return date.toISOString().slice(0, 10);
 }
 
-// Every day after `from`, up to and including `to`.
 function daysAfter(from: string, to: string) {
   const days: string[] = [];
   for (let day = addDays(from, 1); day <= to; day = addDays(day, 1)) {

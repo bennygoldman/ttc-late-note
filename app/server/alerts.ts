@@ -1,11 +1,9 @@
-// Records TTC live service alerts. The TTC only publishes what is active right
-// now, so polling every few minutes and saving what we see is how we get a
-// history of recent disruptions. That covers the 1–2 months before the
-// official delay logs (see opendata.ts) are published.
+// The TTC only publishes what is active right now, so we poll and save it to
+// build our own history, covering the 1–2 months before the official logs
+// (see opendata.ts) are published.
 
 const LIVE_ALERTS_URL = "https://alerts.ttc.ca/api/alerts/live-alerts";
 
-// The fields we use from an alert in the TTC feed.
 type SourceAlert = {
   id: string;
   route: string;
@@ -32,9 +30,6 @@ export async function syncAlerts(db: D1Database) {
   const feed = (await response.json()) as { routes: SourceAlert[] };
   const now = new Date().toISOString();
 
-  // Insert new alerts. For ones we've seen before, refresh their details (the
-  // TTC edits alerts as things change) and push last_seen forward.
-  //
   // When a disruption ends, the TTC changes the same alert to "Regular service
   // has resumed" (effect NO_EFFECT). Then we keep the disruption's details as
   // they were and record the time it ended in resolved_at.
@@ -101,7 +96,6 @@ function toTimestamp(value: string | undefined) {
   return new Date(wallClock - torontoOffsetMinutes(wallClock) * 60000).toISOString();
 }
 
-// Toronto's offset from UTC in minutes at a given moment: -300 (EST) or -240 (EDT).
 function torontoOffsetMinutes(timestamp: number) {
   const name = new Intl.DateTimeFormat("en-US", { timeZone: "America/Toronto", timeZoneName: "longOffset" })
     .formatToParts(timestamp)

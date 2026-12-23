@@ -1,5 +1,4 @@
-// Making a note, on one page. Each choice is in the URL (?date=&mode=&line=),
-// so the page shows more as you fill it in, and works without JavaScript.
+// Each choice is kept in the URL (?date=&mode=&line=), so the form works without JavaScript.
 
 import { env } from "cloudflare:workers";
 import { Form, redirect, useNavigation } from "react-router";
@@ -8,7 +7,7 @@ import { formatDate, torontoToday } from "~/lib/format";
 import { MODES, type Mode } from "~/lib/lines";
 import { ModeIcon, TtcLogo } from "~/components/icons";
 import { RouteBadge } from "~/components/RouteBadge";
-import { coverage, findIncident, incidentsOn } from "~/server/incidents";
+import { coverage, findIncident, incidentsOn, type Incident } from "~/server/incidents";
 import { createNote } from "~/server/notes";
 
 export function meta() {
@@ -29,8 +28,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const all = await incidentsOn(env.DB, date, mode);
 
-  // The lines that had at least one incident that day. A route can show up
-  // under a few names ('504 King', '504 King Rad Car'); keep the shortest.
+  // A route can show up under a few names ('504 King', '504 King Rad Car'); keep the shortest.
   const names = new Map<string, string>();
   for (const i of all) {
     const current = names.get(i.route);
@@ -67,6 +65,8 @@ export async function action({ request }: Route.ActionArgs) {
 export default function NewNote({ loaderData, actionData }: Route.ComponentProps) {
   const { date, mode, line, today, range, lines, incidents } = loaderData;
   const busy = useNavigation().state !== "idle";
+  const current = incidents.filter((i) => !i.ongoing);
+  const ongoing = incidents.filter((i) => i.ongoing);
 
   return (
     <main className="page">
@@ -81,7 +81,6 @@ export default function NewNote({ loaderData, actionData }: Route.ComponentProps
 
         <Coverage range={range} />
 
-        {/* Day, vehicle and route. Changing any of them reloads the page with the new choice in the URL. */}
         <Form method="get" className="form-section" onChange={(e) => e.currentTarget.requestSubmit()}>
           <label className="field">
             <span className="field-label">1. Date of the delay</span>
@@ -136,7 +135,6 @@ export default function NewNote({ loaderData, actionData }: Route.ComponentProps
           </p>
         )}
 
-        {/* The delay itself and the people involved. */}
         {incidents.length > 0 && (
           <Form method="post" className="form-section">
             <input type="hidden" name="date" value={date} />
@@ -144,16 +142,21 @@ export default function NewNote({ loaderData, actionData }: Route.ComponentProps
             <fieldset className="field">
               <legend className="field-label">4. The delay that made you late</legend>
               <div className="incidents">
-                {incidents.map((i, n) => (
-                  <label key={i.ref} className="incident">
-                    <input type="radio" name="incident" value={i.ref} defaultChecked={n === 0} />
-                    <span>
-                      {i.summary}
-                      <small>{i.source === "delay" ? "Official delay log" : "TTC service alert"}</small>
-                    </span>
-                  </label>
+                {current.map((i, n) => (
+                  <IncidentChoice key={i.ref} incident={i} checked={n === 0} />
                 ))}
               </div>
+              {/* Mostly slow zones that last for months. */}
+              {ongoing.length > 0 && (
+                <details className="ongoing" key={`${date}-${mode}-${line}`} open={current.length === 0}>
+                  <summary>Ongoing disruptions ({ongoing.length})</summary>
+                  <div className="incidents">
+                    {ongoing.map((i, n) => (
+                      <IncidentChoice key={i.ref} incident={i} checked={current.length === 0 && n === 0} />
+                    ))}
+                  </div>
+                </details>
+              )}
             </fieldset>
 
             <label className="field">
@@ -184,6 +187,18 @@ export default function NewNote({ loaderData, actionData }: Route.ComponentProps
         )}
       </article>
     </main>
+  );
+}
+
+function IncidentChoice({ incident, checked }: { incident: Incident; checked: boolean }) {
+  return (
+    <label className="incident">
+      <input type="radio" name="incident" value={incident.ref} defaultChecked={checked} />
+      <span>
+        {incident.summary}
+        <small>{incident.source === "delay" ? "Official delay log" : "TTC service alert"}</small>
+      </span>
+    </label>
   );
 }
 

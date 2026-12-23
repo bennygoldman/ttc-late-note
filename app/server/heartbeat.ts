@@ -1,9 +1,6 @@
-// Records how each scheduled job went, for /health.
-
 export type Job = "alerts" | "opendata";
 
-// Run a job, then record whether it worked. Errors are re-thrown so they
-// still show up in Cloudflare's logs.
+// Errors are re-thrown so they still show up in Cloudflare's logs.
 export async function withHeartbeat<T>(db: D1Database, job: Job, run: () => Promise<T>) {
   const now = new Date().toISOString();
   try {

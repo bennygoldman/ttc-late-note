@@ -1,10 +1,5 @@
-// A plain-text check for an uptime monitor: "ok" with status 200, or the
-// problems found with status 503. It catches failures that would otherwise
-// be silent, like a source changing format or the import going stale.
-
 import { env } from "cloudflare:workers";
 
-// How long each check can go before it counts as a problem.
 const ALERTS_MAX_MINUTES = 20; // the alerts poller runs every 5 minutes
 const OPENDATA_MAX_MINUTES = 180; // the import runs hourly
 // The City publishes each month a few weeks after it ends, so the newest

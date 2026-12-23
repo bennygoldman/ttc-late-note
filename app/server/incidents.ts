@@ -1,6 +1,3 @@
-// Finds incidents (official delays and recorded live alerts) for a given day,
-// and puts both into one shape the pages can use.
-
 import { causeFromAlert, causeFromDelay } from "~/lib/causes";
 import { formatTime, titleCase, torontoDateTime } from "~/lib/format";
 import { lineName, routeFromAlertRoute, routeFromDelayLine, type Mode } from "~/lib/lines";
@@ -13,7 +10,7 @@ export type Incident = {
   mode: Mode;
   date: string; // 'YYYY-MM-DD', Toronto time
   time: string; // 'HH:MM', Toronto time; '' if it started on an earlier day
-  route: string; // '504'
+  route: string;
   lineName: string; // '504 King'
   location: string; // 'King and Parliament', or for alerts 'between Jane and Keele stations'
   effect: string; // alerts only: 'was suspended', 'was on a detour'; '' for official delays
@@ -21,7 +18,8 @@ export type Incident = {
   causeOfficial: string; // 'TTC COLLISION – PROPERTY DAMAGE'
   minutes: number | null; // official delay length, or roughly how long an alert lasted
   details: string; // the alert's own text, kept for reference but never shown
-  summary: string; // one line for pick lists
+  summary: string;
+  ongoing: boolean; // started on an earlier day, or a slow zone
 };
 
 type DelayRow = {
@@ -55,10 +53,11 @@ type AlertRow = {
 
 const DELAY_COLUMNS = `d.id, d.mode, d.date, d.time, d.line, d.station, d.code, d.min_delay, c.description`;
 
-// Alerts that don't describe a disruption.
 const NOT_DISRUPTIONS = ["NO_EFFECT", "ADDITIONAL_SERVICE", "OTHER_EFFECT", "UNKNOWN_EFFECT"];
 
-// Every incident for one mode on one day, sorted by time.
+// Speed restrictions that stay up for weeks or months.
+const SLOW_ZONE = "Reduced Speed Zone";
+
 export async function incidentsOn(db: D1Database, date: string, mode: Mode) {
   const { results: delays } = await db
     .prepare(
@@ -69,8 +68,7 @@ export async function incidentsOn(db: D1Database, date: string, mode: Mode) {
     .bind(date, mode)
     .all<DelayRow>();
 
-  // Alerts are stored in UTC. Fetch a generous window, then keep the ones
-  // that were active at some point on this Toronto day.
+  // Alerts are stored in UTC, so fetch a generous window and filter by Toronto day below.
   const { results: alerts } = await db
     .prepare(
       `SELECT * FROM alerts
@@ -88,11 +86,10 @@ export async function incidentsOn(db: D1Database, date: string, mode: Mode) {
 
   return [...fromDelays, ...fromAlerts]
     .filter((i): i is Incident => i !== null)
-    .sort((a, b) => a.time.localeCompare(b.time));
+    .sort((a, b) => Number(a.ongoing) - Number(b.ongoing) || a.time.localeCompare(b.time));
 }
 
-// One incident by its ref, for creating a note. `date` is the day the person
-// picked; an alert can span several days, and the note should name that one.
+// An alert can span several days; `date` is the one the person picked, which the note should name.
 export async function findIncident(db: D1Database, ref: string, date: string): Promise<Incident | null> {
   const [source, id] = ref.split(":");
 
@@ -113,10 +110,31 @@ export async function findIncident(db: D1Database, ref: string, date: string): P
   return null;
 }
 
-// The most recent official delay of 15 minutes or more, for the home page.
-// Lookups by date go through the delays index, which starts with mode, so
-// queries name the modes.
-export async function latestDelay(db: D1Database) {
+// The official logs run 1–2 months behind, so they're only the fallback.
+export async function latestIncident(db: D1Database) {
+  return (await latestAlert(db)) ?? (await latestDelay(db));
+}
+
+async function latestAlert(db: D1Database) {
+  const row = await db
+    .prepare(
+      `SELECT * FROM alerts
+       WHERE lower(route_type) IN ('subway', 'streetcar', 'bus')
+         AND effect NOT IN (${NOT_DISRUPTIONS.map(() => "?").join(", ")})
+         AND effect_desc <> ?
+         AND COALESCE(active_start, first_seen) <= ?
+       ORDER BY COALESCE(active_start, first_seen) DESC
+       LIMIT 1`,
+    )
+    .bind(...NOT_DISRUPTIONS, SLOW_ZONE, new Date().toISOString())
+    .first<AlertRow>();
+  if (!row) return null;
+  const { date } = torontoDateTime(row.active_start ?? row.first_seen);
+  return alertToIncident(row, row.route_type.toLowerCase() as Mode, date);
+}
+
+// The delays index starts with mode, so the query names the modes to use it.
+async function latestDelay(db: D1Database) {
   const row = await db
     .prepare(
       `SELECT ${DELAY_COLUMNS}
@@ -131,8 +149,7 @@ export async function latestDelay(db: D1Database) {
   return row ? delayToIncident(row) : null;
 }
 
-// What dates we have data for, so the form can say so. The import runs
-// forward from FIRST_DAY, and sync_state records how far it has got.
+// The import runs forward from FIRST_DAY, and sync_state records how far it has got.
 export async function coverage(db: D1Database) {
   const row = await db
     .prepare(
@@ -147,8 +164,6 @@ export async function coverage(db: D1Database) {
     alertsFrom: row?.alerts_from ? torontoDateTime(row.alerts_from).date : null,
   };
 }
-
-// --- Official delays ---
 
 function delayToIncident(row: DelayRow): Incident | null {
   const route = routeFromDelayLine(row.mode, row.line);
@@ -172,12 +187,10 @@ function delayToIncident(row: DelayRow): Incident | null {
     minutes: row.min_delay,
     details: "",
     summary: `${formatTime(row.time)} near ${location}: ${row.min_delay} min`,
+    ongoing: false,
   };
 }
 
-// --- Live alerts ---
-
-// How each kind of alert reads in the letter: '<route> service was suspended ...'
 const EFFECTS: Record<string, string> = {
   NO_SERVICE: "was suspended",
   REDUCED_SERVICE: "was reduced",
@@ -191,14 +204,13 @@ function alertToIncident(row: AlertRow, mode: Mode, date: string): Incident | nu
   const route = routeFromAlertRoute(row.route);
   if (!route) return null;
 
-  // If the alert started before this day, there's no start time to give.
   const start = torontoDateTime(row.active_start ?? row.first_seen);
   const time = start.date === date ? start.time : "";
 
   const ref = `alert:${row.id}`;
   const effect = /closure/i.test(row.effect_desc)
     ? "was closed"
-    : row.effect_desc === "Reduced Speed Zone"
+    : row.effect_desc === SLOW_ZONE
       ? "ran slower than usual"
       : (EFFECTS[row.effect] ?? "was disrupted");
   const location = stretch(mode, row.stop_start, row.stop_end);
@@ -227,6 +239,7 @@ function alertToIncident(row: AlertRow, mode: Mode, date: string): Incident | nu
     minutes,
     details: row.header_text,
     summary,
+    ongoing: !time || row.effect_desc === SLOW_ZONE,
   };
 }
 
@@ -234,16 +247,13 @@ function isDisruption(alert: AlertRow) {
   return !NOT_DISRUPTIONS.includes(alert.effect);
 }
 
-// Whether an alert was active at some point during a Toronto day: from its
-// start until it was resolved, or until the last time our poller saw it.
 function wasActiveOn(alert: AlertRow, date: string) {
   const start = torontoDateTime(alert.active_start ?? alert.first_seen).date;
   const end = torontoDateTime(alert.resolved_at ?? alert.last_seen).date;
   return start <= date && date <= end;
 }
 
-// 'between Victoria Park and Kennedy stations', 'between Dundas St West at
-// Spadina Ave and Dundas St West at Sterling Rd'. Bus bay numbers are dropped.
+// Bus bay numbers are dropped.
 function stretch(mode: Mode, from: string, to: string) {
   const clean = (stop: string) => stop.replace(/\s*(at\s+)?(Bus\s+)?Bay\s+\d+$/i, "").trim();
   const [a, b] = [clean(from), clean(to)];
@@ -252,8 +262,7 @@ function stretch(mode: Mode, from: string, to: string) {
   return mode === "subway" ? `between ${a} and ${b} stations` : `between ${a} and ${b}`;
 }
 
-// Minutes between two timestamps, to the nearest 5. Our poller checks every
-// 5 minutes, so anything finer would be made up.
+// To the nearest 5: we only poll every 5 minutes, so anything finer would be made up.
 function roughMinutes(from: string, to: string) {
   const minutes = (Date.parse(to) - Date.parse(from)) / 60000;
   return Math.max(5, Math.round(minutes / 5) * 5);

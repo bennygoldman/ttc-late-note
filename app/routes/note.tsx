@@ -1,5 +1,3 @@
-// The letter. This is the page people share.
-
 import { env } from "cloudflare:workers";
 import { data, Link } from "react-router";
 import type { Route } from "./+types/note";
@@ -183,15 +181,11 @@ function Letter({ note }: { note: Route.ComponentProps["loaderData"]["note"] }) 
   );
 }
 
-// Typed twice over, the way typists made a word darker: here, the facts the apology rests on.
 function Struck({ children }: { children: React.ReactNode }) {
   return <span className="struck">{children}</span>;
 }
 
-// A filled-in blank, as on a printed form: the value on a rule, with a small
-// caption under it saying what goes there. Handwritten for what the person
-// supplied, typed for what came from the records. `after` is punctuation that
-// must stay on the same line as the blank.
+// `after` is punctuation that must stay on the same line as the blank.
 function Field({
   label,
   handwritten,

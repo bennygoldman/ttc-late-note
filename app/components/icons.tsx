@@ -1,5 +1,3 @@
-// The TTC logo and vehicle pictograms.
-
 import type { Mode } from "~/lib/lines";
 
 type IconProps = { className?: string; title?: string };
@@ -32,8 +30,7 @@ export function TtcLogo({ className, title = "TTC" }: IconProps) {
   );
 }
 
-// Vehicle pictograms, from tpl-passport's TtcModeIcon. The vehicle takes the
-// text colour; its windows take the paper colour, via the .icon-windows class.
+
 const PICTOGRAMS: Record<Mode, { viewBox: string; body: string; windows: string }> = {
   subway: {
     viewBox: "0 0 432.022 613.027",
