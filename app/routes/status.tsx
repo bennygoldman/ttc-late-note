@@ -6,8 +6,6 @@ export function meta() {
   return [{ title: "Data status · TTC Late Note" }];
 }
 
-// Don't count the delays table here: that reads all of its ~200,000 rows, and
-// the free plan allows 5 million a day.
 export async function loader() {
   const { results: delays } = await env.DB.prepare(
     `SELECT mode, last_synced_date AS last_day FROM sync_state ORDER BY mode`,
