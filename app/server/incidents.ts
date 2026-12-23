@@ -22,6 +22,7 @@ export type Incident = {
   minutes: number | null; // official delay length, or roughly how long an alert lasted
   details: string; // the alert's own text, kept for reference but never shown
   summary: string; // one line for pick lists
+  ongoing: boolean; // started on an earlier day, or a slow zone; listed after the day's own delays
 };
 
 type DelayRow = {
@@ -58,7 +59,10 @@ const DELAY_COLUMNS = `d.id, d.mode, d.date, d.time, d.line, d.station, d.code, 
 // Alerts that don't describe a disruption.
 const NOT_DISRUPTIONS = ["NO_EFFECT", "ADDITIONAL_SERVICE", "OTHER_EFFECT", "UNKNOWN_EFFECT"];
 
-// Every incident for one mode on one day, sorted by time.
+// Speed restrictions on a stretch of track. They stay up for weeks or months.
+const SLOW_ZONE = "Reduced Speed Zone";
+
+// Every incident for one mode on one day, sorted by time, with ongoing ones last.
 export async function incidentsOn(db: D1Database, date: string, mode: Mode) {
   const { results: delays } = await db
     .prepare(
@@ -88,7 +92,7 @@ export async function incidentsOn(db: D1Database, date: string, mode: Mode) {
 
   return [...fromDelays, ...fromAlerts]
     .filter((i): i is Incident => i !== null)
-    .sort((a, b) => a.time.localeCompare(b.time));
+    .sort((a, b) => Number(a.ongoing) - Number(b.ongoing) || a.time.localeCompare(b.time));
 }
 
 // One incident by its ref, for creating a note. `date` is the day the person
@@ -113,10 +117,36 @@ export async function findIncident(db: D1Database, ref: string, date: string): P
   return null;
 }
 
-// The most recent official delay of 15 minutes or more, for the home page.
+// The most recent incident, for the home page. Live alerts are current, while
+// the official logs run 1–2 months behind, so those are only the fallback.
+export async function latestIncident(db: D1Database) {
+  return (await latestAlert(db)) ?? (await latestDelay(db));
+}
+
+// The live alert that started most recently, leaving out slow zones and
+// closures that haven't started yet.
+async function latestAlert(db: D1Database) {
+  const row = await db
+    .prepare(
+      `SELECT * FROM alerts
+       WHERE lower(route_type) IN ('subway', 'streetcar', 'bus')
+         AND effect NOT IN (${NOT_DISRUPTIONS.map(() => "?").join(", ")})
+         AND effect_desc <> ?
+         AND COALESCE(active_start, first_seen) <= ?
+       ORDER BY COALESCE(active_start, first_seen) DESC
+       LIMIT 1`,
+    )
+    .bind(...NOT_DISRUPTIONS, SLOW_ZONE, new Date().toISOString())
+    .first<AlertRow>();
+  if (!row) return null;
+  const { date } = torontoDateTime(row.active_start ?? row.first_seen);
+  return alertToIncident(row, row.route_type.toLowerCase() as Mode, date);
+}
+
+// The most recent official delay of 15 minutes or more.
 // Lookups by date go through the delays index, which starts with mode, so
 // queries name the modes.
-export async function latestDelay(db: D1Database) {
+async function latestDelay(db: D1Database) {
   const row = await db
     .prepare(
       `SELECT ${DELAY_COLUMNS}
@@ -172,6 +202,7 @@ function delayToIncident(row: DelayRow): Incident | null {
     minutes: row.min_delay,
     details: "",
     summary: `${formatTime(row.time)} near ${location}: ${row.min_delay} min`,
+    ongoing: false,
   };
 }
 
@@ -198,7 +229,7 @@ function alertToIncident(row: AlertRow, mode: Mode, date: string): Incident | nu
   const ref = `alert:${row.id}`;
   const effect = /closure/i.test(row.effect_desc)
     ? "was closed"
-    : row.effect_desc === "Reduced Speed Zone"
+    : row.effect_desc === SLOW_ZONE
       ? "ran slower than usual"
       : (EFFECTS[row.effect] ?? "was disrupted");
   const location = stretch(mode, row.stop_start, row.stop_end);
@@ -227,6 +258,7 @@ function alertToIncident(row: AlertRow, mode: Mode, date: string): Incident | nu
     minutes,
     details: row.header_text,
     summary,
+    ongoing: !time || row.effect_desc === SLOW_ZONE,
   };
 }
 

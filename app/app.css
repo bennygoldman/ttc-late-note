@@ -417,6 +417,18 @@ h1 {
   accent-color: var(--ttc-red);
 }
 
+.ongoing {
+  margin-top: 12px;
+}
+
+.ongoing summary {
+  cursor: pointer;
+}
+
+.ongoing .incidents {
+  margin-top: 8px;
+}
+
 .incident small {
   display: block;
   color: #6b655b;

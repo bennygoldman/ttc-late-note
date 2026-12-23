@@ -61,6 +61,9 @@ without JavaScript.
 Because the official logs run 1–2 months behind, we also record the live alerts
 every 5 minutes. That gives us our own history of recent disruptions.
 
+The home page shows the newest live alert. On `/new`, slow zones and anything that
+started on an earlier day are folded under "Ongoing disruptions", below that day's delays.
+
 ### Scheduled jobs
 
 | Schedule | Job |

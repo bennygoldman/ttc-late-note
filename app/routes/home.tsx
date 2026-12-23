@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import type { Route } from "./+types/home";
 import { RouteBadge } from "~/components/RouteBadge";
 import { formatDate, formatTime } from "~/lib/format";
-import { latestDelay } from "~/server/incidents";
+import { latestIncident } from "~/server/incidents";
 
 export function meta() {
   return [
@@ -13,7 +13,7 @@ export function meta() {
 }
 
 export async function loader() {
-  return { latest: await latestDelay(env.DB) };
+  return { latest: await latestIncident(env.DB) };
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
@@ -34,8 +34,17 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       {latest && (
         <p className="latest">
           Most recent delay on file: {formatDate(latest.date)}, {formatTime(latest.time)},{" "}
-          <RouteBadge mode={latest.mode} route={latest.route} name={latest.lineName} /> {latest.mode} near{" "}
-          {latest.location}. {latest.minutes} minutes, {latest.cause}.
+          <RouteBadge mode={latest.mode} route={latest.route} name={latest.lineName} />{" "}
+          {latest.source === "delay" ? (
+            <>
+              {latest.mode} near {latest.location}. {latest.minutes} minutes, {latest.cause}.
+            </>
+          ) : (
+            <>
+              service {latest.effect}
+              {latest.location && ` ${latest.location}`} due to {latest.cause}.
+            </>
+          )}
         </p>
       )}
     </main>

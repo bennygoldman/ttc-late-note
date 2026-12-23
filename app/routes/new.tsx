@@ -8,7 +8,7 @@ import { formatDate, torontoToday } from "~/lib/format";
 import { MODES, type Mode } from "~/lib/lines";
 import { ModeIcon, TtcLogo } from "~/components/icons";
 import { RouteBadge } from "~/components/RouteBadge";
-import { coverage, findIncident, incidentsOn } from "~/server/incidents";
+import { coverage, findIncident, incidentsOn, type Incident } from "~/server/incidents";
 import { createNote } from "~/server/notes";
 
 export function meta() {
@@ -67,6 +67,8 @@ export async function action({ request }: Route.ActionArgs) {
 export default function NewNote({ loaderData, actionData }: Route.ComponentProps) {
   const { date, mode, line, today, range, lines, incidents } = loaderData;
   const busy = useNavigation().state !== "idle";
+  const current = incidents.filter((i) => !i.ongoing);
+  const ongoing = incidents.filter((i) => i.ongoing);
 
   return (
     <main className="page">
@@ -144,16 +146,21 @@ export default function NewNote({ loaderData, actionData }: Route.ComponentProps
             <fieldset className="field">
               <legend className="field-label">4. The delay that made you late</legend>
               <div className="incidents">
-                {incidents.map((i, n) => (
-                  <label key={i.ref} className="incident">
-                    <input type="radio" name="incident" value={i.ref} defaultChecked={n === 0} />
-                    <span>
-                      {i.summary}
-                      <small>{i.source === "delay" ? "Official delay log" : "TTC service alert"}</small>
-                    </span>
-                  </label>
+                {current.map((i, n) => (
+                  <IncidentChoice key={i.ref} incident={i} checked={n === 0} />
                 ))}
               </div>
+              {/* Mostly slow zones that last for months, so they stay folded unless there's nothing else. */}
+              {ongoing.length > 0 && (
+                <details className="ongoing" key={`${date}-${mode}-${line}`} open={current.length === 0}>
+                  <summary>Ongoing disruptions ({ongoing.length})</summary>
+                  <div className="incidents">
+                    {ongoing.map((i, n) => (
+                      <IncidentChoice key={i.ref} incident={i} checked={current.length === 0 && n === 0} />
+                    ))}
+                  </div>
+                </details>
+              )}
             </fieldset>
 
             <label className="field">
@@ -184,6 +191,18 @@ export default function NewNote({ loaderData, actionData }: Route.ComponentProps
         )}
       </article>
     </main>
+  );
+}
+
+function IncidentChoice({ incident, checked }: { incident: Incident; checked: boolean }) {
+  return (
+    <label className="incident">
+      <input type="radio" name="incident" value={incident.ref} defaultChecked={checked} />
+      <span>
+        {incident.summary}
+        <small>{incident.source === "delay" ? "Official delay log" : "TTC service alert"}</small>
+      </span>
+    </label>
   );
 }
 
