@@ -73,10 +73,11 @@ export async function incidentsOn(db: D1Database, date: string, mode: Mode) {
     .prepare(
       `SELECT * FROM alerts
        WHERE lower(route_type) = ?
+         AND last_seen > date(?, '-1 day')
          AND COALESCE(active_start, first_seen) < date(?, '+2 days')
          AND COALESCE(resolved_at, last_seen) > date(?, '-1 day')`,
     )
-    .bind(mode, date, date)
+    .bind(mode, date, date, date)
     .all<AlertRow>();
 
   const fromAlerts = alerts
@@ -123,7 +124,7 @@ async function latestAlert(db: D1Database) {
          AND effect NOT IN (${NOT_DISRUPTIONS.map(() => "?").join(", ")})
          AND effect_desc <> ?
          AND COALESCE(active_start, first_seen) <= ?
-       ORDER BY COALESCE(active_start, first_seen) DESC
+       ORDER BY first_seen DESC
        LIMIT 1`,
     )
     .bind(...NOT_DISRUPTIONS, SLOW_ZONE, new Date().toISOString())

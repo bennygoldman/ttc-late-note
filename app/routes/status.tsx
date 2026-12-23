@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { Route } from "./+types/status";
+import { FIRST_DAY } from "~/server/opendata";
 
 export function meta() {
   return [{ title: "Data status · TTC Late Note" }];
@@ -7,19 +8,20 @@ export function meta() {
 
 export async function loader() {
   const { results: delays } = await env.DB.prepare(
-    `SELECT mode, COUNT(*) AS rows, MIN(date) AS first_day, MAX(date) AS last_day
-     FROM delays GROUP BY mode ORDER BY mode`,
-  ).all<{ mode: string; rows: number; first_day: string; last_day: string }>();
+    `SELECT mode, last_synced_date AS last_day FROM sync_state ORDER BY mode`,
+  ).all<{ mode: string; last_day: string }>();
 
   const alerts = await env.DB.prepare(
-    `SELECT COUNT(*) AS rows, MIN(first_seen) AS first_seen, MAX(last_seen) AS last_seen FROM alerts`,
+    `SELECT (SELECT COUNT(*) FROM alerts) AS rows,
+            (SELECT MIN(first_seen) FROM alerts) AS first_seen,
+            (SELECT MAX(last_seen) FROM alerts) AS last_seen`,
   ).first<{ rows: number; first_seen: string | null; last_seen: string | null }>();
 
-  return { delays, alerts };
+  return { firstDay: FIRST_DAY, delays, alerts };
 }
 
 export default function Status({ loaderData }: Route.ComponentProps) {
-  const { delays, alerts } = loaderData;
+  const { firstDay, delays, alerts } = loaderData;
   return (
     <main className="page">
       <h1>Data status</h1>
@@ -27,7 +29,7 @@ export default function Status({ loaderData }: Route.ComponentProps) {
       <ul>
         {delays.map((d) => (
           <li key={d.mode}>
-            {d.mode}: {d.rows} delays, {d.first_day} to {d.last_day}
+            {d.mode}: {firstDay} to {d.last_day}
           </li>
         ))}
       </ul>
