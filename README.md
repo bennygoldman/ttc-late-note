@@ -115,9 +115,13 @@ Run the second one repeatedly (about 160 times) to load everything since January
 
 ## Deploying
 
-Merging to `main` deploys. GitHub Actions (`.github/workflows/ci.yml`) type-checks and
-builds every pull request; on `main` it then applies any new database migrations and
-deploys to Cloudflare.
+GitHub Actions does it (`.github/workflows/`):
+
+- **Merge to `main`**: checks, applies new database migrations, deploys to production.
+- **Any other branch**: Actions → CI → Run workflow, and pick the branch. This also goes to
+  production, until the next deploy replaces it.
+- **Pull request**: checks, plus a preview whose address is in the Preview run's summary.
+  Previews use the production database but don't apply migrations.
 
 Migrations run before the new code goes live, so they must also work with the old code.
 

@@ -24,6 +24,17 @@
     }
   ],
 
+  // Previews read and write the production database, so they show real delays.
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "ttc-late-note",
+        "database_id": "6f8017f9-6d94-4be2-8bd7-fbe6342cc68f"
+      }
+    ]
+  },
+
   "triggers": {
     "crons": [
       "*/5 * * * *", // every 5 minutes: record TTC live service alerts
