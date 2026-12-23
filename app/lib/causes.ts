@@ -1,15 +1,10 @@
-// Turns the TTC's cause descriptions into plain English for the letter,
-// e.g. 'TTC COLLISION – PROPERTY DAMAGE' -> 'a collision'.
-//
 // Rules are checked in order and the first match wins, so specific rules go
-// before general ones. Where a rule has several phrasings, one is picked from
-// the incident's id, so the same delay is always described the same way and
-// common vague causes ('OTHER') don't all read identically.
+// before general ones. Phrasings are picked by incident id, so the same delay
+// is always described the same way.
 
 type Phrase = string | string[];
 
 const RULES: [RegExp, Phrase][] = [
-  // Security
   [/SUSPICIOUS PACKAGE|BOMB/, "a suspicious package"],
   [/ASSAULT|ASSUALT|ROBBERY|SECURITY INCIDENT/, "a security incident"],
   [/DISORDERLY/, ["a disorderly passenger", "an unruly passenger"]],
@@ -17,21 +12,18 @@ const RULES: [RegExp, Phrase][] = [
   [/UNAUTHORIZED AT TRACK|PERSON ON TRACK/, "a person on the tracks"],
   [/GRAFFITI|SCRATCHITI/, "graffiti"],
 
-  // Ahead of the people rules, since these descriptions also mention injuries
+  // Before the INJUR rule, since these descriptions also mention injuries
   [/COLLISION/, "a collision"],
   [/ESCL|ELEV|STAIRWAY/, "an escalator or elevator incident"],
 
-  // Alarms and false alarms
   [/PAA.*NO TROUBLE|ALARM.*NO TROUBLE/, "a passenger alarm that turned out to be nothing"],
   [/EQUIPMENT.*NO TROUBLE/, "faulty equipment"],
 
-  // People
   [/MEDICAL AID REFUSED|TRANSPORTATION DECLINED|MEDICAL AID DECLINED/, "a sick passenger who refused help"],
   [/ILL OPERATOR/, "an operator falling ill"],
   [/INJURED EMPLOYEE/, "an injured employee"],
   [/INJUR|ILL CUSTOMER|MEDICAL/, "a medical emergency"],
 
-  // On the street
   [/AUTO FOUL RAIL/, "a car blocking the tracks"],
   [/BLOCKED TRACK/, "a blocked track"],
   [/BLOCKED ROAD/, "a blocked road"],
@@ -43,7 +35,6 @@ const RULES: [RegExp, Phrase][] = [
   [/TRACK WORK/, "track work"],
   [/TRACK ISSUE/, "a track problem"],
 
-  // Operations
   [/NO OPERATOR|NO COLLECTOR|CREW/, ["a staffing shortage", "a missing operator"]],
   [/DIVERSION/, "a diversion"],
   [/SHUTTLE/, "a replacement shuttle"],
@@ -52,7 +43,6 @@ const RULES: [RegExp, Phrase][] = [
   [/SCHEDULE|LATE ENTERING|LATE VEHICLE/, "trouble keeping to the schedule"],
   [/CLOSURE/, "a service closure"],
 
-  // The vehicle
   [/UNSANITARY/, ["an unsanitary vehicle", "a dirty vehicle"]],
   [/DOOR/, "a door problem"],
   [/RAMP/, "a ramp problem"],
@@ -65,13 +55,11 @@ const RULES: [RegExp, Phrase][] = [
   [/VEHICLE CONTROLS/, "a controls problem"],
   [/\bBODY\b/, "damage to the vehicle"],
 
-  // Signals, track and stations
   [/\bSIGNAL|\bATC\b|SPEED CONTROL/, "a signal problem"],
   [/PLANT/, "an infrastructure problem"],
 ];
 
-// When nothing above matches, describe it by the first letter of the code,
-// which is its category. These are deliberately vague, the way the records are.
+// By the first letter of the code, which is its category.
 const CATEGORIES: Record<string, string[]> = {
   E: ["a mechanical problem", "an equipment problem", "an unknown mechanical problem"],
   M: ["a miscellaneous problem", "an unspecified incident", "an unknown problem"],
@@ -121,8 +109,6 @@ export function causeFromAlert(cause: string, note: string, seed: string) {
   return matchRules(note.toUpperCase(), seed) ?? pick(ALERT_CAUSES[cause] ?? FALLBACK, seed);
 }
 
-// --- Helpers ---
-
 function matchRules(text: string, seed: string) {
   if (!text) return null;
   const rule = RULES.find(([pattern]) => pattern.test(text));
@@ -134,7 +120,6 @@ function pick(phrase: Phrase, seed: string) {
   return phrase[hash(seed) % phrase.length];
 }
 
-// A small, stable string hash (FNV-1a).
 function hash(text: string) {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) {

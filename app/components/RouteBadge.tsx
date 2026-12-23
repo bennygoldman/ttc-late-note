@@ -1,6 +1,3 @@
-// A route the way TTC maps and signs show it: the vehicle, then the route
-// number in its badge colour (a round marker for subway lines).
-
 import { routeBadgeStyle, routeLabel, type Mode } from "~/lib/lines";
 import { ModeIcon } from "./icons";
 

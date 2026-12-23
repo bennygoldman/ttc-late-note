@@ -1,6 +1,5 @@
 import { useState } from "react";
 
-// A link with a Copy button. Without JavaScript, the link can still be selected and copied.
 export function CopyLink({ url }: { url: string }) {
   const [copied, setCopied] = useState(false);
 

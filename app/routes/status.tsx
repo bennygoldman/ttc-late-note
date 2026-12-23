@@ -5,7 +5,6 @@ export function meta() {
   return [{ title: "Data status · TTC Late Note" }];
 }
 
-// Shows what data has been loaded. Handy for checking the scheduled jobs.
 export async function loader() {
   const { results: delays } = await env.DB.prepare(
     `SELECT mode, COUNT(*) AS rows, MIN(date) AS first_day, MAX(date) AS last_day

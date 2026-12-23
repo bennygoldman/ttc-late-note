@@ -19,10 +19,7 @@ export const SUBWAY_NAMES: Record<string, string> = {
   "6": "Line 6 Finch West",
 };
 
-// Route badge colours, from tpl-passport's ttc-route-styles.json: red for
-// regular bus and streetcar routes; outlined for limited-service, Blue Night
-// (300s) and community (400s) routes; green for Express (900s); each subway
-// line in its own colour.
+// Colours come from tpl-passport's ttc-route-styles.json.
 export type BadgeStyle = { background?: string; color: string; border?: string };
 
 type Rule = { match: "limited"; style: BadgeStyle } | { range: number[]; style: BadgeStyle };
@@ -39,14 +36,11 @@ export function routeBadgeStyle(mode: Mode, route: string): BadgeStyle {
   return rule ? rule.style : styles.busStreetcar.default;
 }
 
-// The name without its number: 'Line 1 Yonge-University' -> 'Yonge-University',
-// '504 King' -> 'King', 'Route 59' -> ''.
 export function routeLabel(lineName: string) {
   return lineName.replace(/^(Line \d+|Route \d+|\d+)\s*/, "");
 }
 
-// Route number for an official-log line. Some subway rows name two lines
-// ('YU/BD'); we file those under the first.
+// Some subway rows name two lines ('YU/BD'); we file those under the first.
 export function routeFromDelayLine(mode: Mode, line: string) {
   if (mode === "subway") {
     const code = line.split("/")[0].trim();
@@ -55,12 +49,10 @@ export function routeFromDelayLine(mode: Mode, line: string) {
   return line.match(/^\d+/)?.[0] ?? null;
 }
 
-// Route number for a live-alert route: '59B' -> '59'
 export function routeFromAlertRoute(route: string) {
   return route.match(/^\d+/)?.[0] ?? null;
 }
 
-// A display name: 'Line 1 Yonge-University', '504 King', or 'Route 59'.
 // `hint` is any text that might hold the name, like '504 KING' or an alert's
 // '59B Maple Leaf: Detour via...'.
 export function lineName(mode: Mode, route: string, hint = "") {

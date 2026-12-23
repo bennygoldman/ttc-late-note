@@ -1,5 +1,3 @@
-// Small formatting helpers shared by pages and server code.
-
 export const TORONTO = "America/Toronto";
 
 // 'KING AND PARLIAMENT' -> 'King and Parliament', 'MCCOWAN' -> 'McCowan'
@@ -13,7 +11,6 @@ export function titleCase(text: string) {
   });
 }
 
-// '2026-09-15' -> 'September 15, 2026'
 export function formatDate(day: string) {
   return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-CA", {
     timeZone: "UTC",
@@ -23,7 +20,6 @@ export function formatDate(day: string) {
   });
 }
 
-// '17:30' -> '5:30 p.m.'
 export function formatTime(time: string) {
   const [h, m] = time.split(":").map(Number);
   const suffix = h < 12 ? "a.m." : "p.m.";
@@ -31,7 +27,6 @@ export function formatTime(time: string) {
   return `${hour}:${String(m).padStart(2, "0")} ${suffix}`;
 }
 
-// A UTC timestamp -> Toronto date and time: { date: 'YYYY-MM-DD', time: 'HH:MM' }
 export function torontoDateTime(isoTimestamp: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: TORONTO,
@@ -46,7 +41,6 @@ export function torontoDateTime(isoTimestamp: string) {
   return { date: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
 }
 
-// Today's date in Toronto, 'YYYY-MM-DD'
 export function torontoToday() {
   return torontoDateTime(new Date().toISOString()).date;
 }

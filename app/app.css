@@ -299,7 +299,6 @@ h1 {
   font-weight: 700;
 }
 
-/* A blank line to write on. */
 .blank {
   width: 100%;
   padding: 4px 2px;
@@ -527,7 +526,6 @@ h1 {
   white-space: nowrap;
 }
 
-
 .filled-value {
   max-width: 100%;
   padding: 0 4px;
@@ -544,7 +542,6 @@ h1 {
   white-space: nowrap;
 }
 
-/* Handwriting: what the person filled in. */
 .filled.handwritten .filled-value {
   min-width: 4em;
   padding: 0 6px;

@@ -62,7 +62,7 @@ export function getNote(db: D1Database, id: string) {
   return db.prepare(`SELECT * FROM notes WHERE id = ?`).bind(id).first<Note>();
 }
 
-// 8 characters from an alphabet without look-alikes (no 0/o, 1/l/i).
+// No look-alike characters (0/o, 1/l/i).
 function newId() {
   const alphabet = "23456789abcdefghjkmnpqrstuvwxyz";
   const bytes = crypto.getRandomValues(new Uint8Array(8));

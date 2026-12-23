@@ -19,8 +19,6 @@ export default {
     return requestHandler(request);
   },
 
-  // Cron schedules are defined in wrangler.jsonc. Each run is recorded in
-  // the heartbeats table, which /health checks.
   async scheduled(controller, env) {
     if (controller.cron === "*/5 * * * *") {
       console.log(await withHeartbeat(env.DB, "alerts", () => syncAlerts(env.DB)));
