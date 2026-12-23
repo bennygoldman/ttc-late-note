@@ -1,7 +1,12 @@
 # TTC Late Note
 
-Late because of the TTC? Pick the delay, and get a formal apology to send to whoever
-you kept waiting. Live at https://latenote.to.
+Did the TTC make you late again? Get a note.
+
+Tell us when and where your trip went wrong. We'll find the delay
+and write a formal apology from the TTC to whoever you kept
+waiting.
+
+Live at https://latenote.to.
 
 _A parody. Not affiliated with the Toronto Transit Commission._
 
