@@ -115,13 +115,14 @@ Run the second one repeatedly (about 160 times) to load everything since January
 
 ## Deploying
 
-The database already exists (its id is in `wrangler.jsonc`). To deploy:
+Merging to `main` deploys. GitHub Actions (`.github/workflows/ci.yml`) type-checks and
+builds every pull request; on `main` it then applies any new database migrations and
+deploys to Cloudflare.
 
-```sh
-npx wrangler login         # once per machine
-npm run db:migrate:remote  # only when there's a new migration
-npm run deploy
-```
+Migrations run before the new code goes live, so they must also work with the old code.
+
+It needs two repository secrets: `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_API_TOKEN` (the
+"Edit Cloudflare Workers" template plus D1 edit access).
 
 Live at https://latenote.to (www redirects to it). The cron jobs run on their own once deployed.
 The initial import of about 180,000 rows takes about a week of hourly runs on the free plan.
